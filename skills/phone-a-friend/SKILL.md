@@ -42,7 +42,7 @@ SCRIPT_DIR="$(dirname "$(find ~/.claude/plugins -name 'call-codex.sh' -path '*/p
 
 ## Critical Rules
 
-1. **Self-contained prompts**: Codex has ZERO context from this conversation. Include all relevant code, errors, and context in the prompt.
+1. **Package conversation context**: Codex has ZERO context from this conversation. YOU must include all relevant context: the task, your recent analysis/response, code snippets, errors, and file contents. When the user invokes with no arguments, they want a second opinion on the most recent exchange — summarize it fully.
 2. **Synthesize, don't relay**: After getting Codex's response, compare with your own analysis and present a combined recommendation.
 3. **Depth awareness**: The `PHONE_A_FRIEND_DEPTH` env var tracks loop depth. Don't call Codex if at max depth.
 4. **Honest synthesis**: If Codex found something you missed, acknowledge it.
