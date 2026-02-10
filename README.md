@@ -50,11 +50,14 @@ Claude Code: synthesizes both perspectives for you
 | Environment Variable | Default | Purpose |
 |---------------------|---------|---------|
 | `PHONE_A_FRIEND_DEPTH` | 0 | Current loop depth (managed automatically) |
+| `PHONE_A_FRIEND_MAX_DEPTH` | 3 | Max depth (inherited by child hops) |
+| `PHONE_A_FRIEND_CHAIN` | (auto) | Call chain trace, e.g. `claude>codex>claude` |
 
 | Flag | Default | Purpose |
 |------|---------|---------|
 | `--model` | (codex default) | Override Codex model |
 | `--max-depth` | 3 | Maximum cc<->codex loop depth |
+| `--timeout` | 120 | Seconds before killing a hung call |
 | `--working-dir` | `$(pwd)` | Codex working directory |
 
 ## How the Loop Works
@@ -62,18 +65,20 @@ Claude Code: synthesizes both perspectives for you
 ```
 Depth 0: Claude Code (this session)
   │
-  ├─ Calls: codex exec --full-auto "prompt"
+  ├─ Runs: call-codex.sh "prompt"
   │
   Depth 1: Codex processes request
   │  │
-  │  ├─ (optional) Calls: claude -p "sub-question"
+  │  ├─ (optional) Runs: call-claude.sh "sub-question"
   │  │
   │  Depth 2: Claude Code answers sub-question
   │     │
-  │     └─ (optional) Calls codex again if depth < max
+  │     └─ (optional) Runs call-codex.sh again if depth < max
   │
   └─ Returns synthesized response
 ```
+
+All hops go through the helper scripts, which enforce depth limits, timeouts, call-chain tracking, and proper error handling.
 
 ## Reverse Direction: Codex Calling Claude
 

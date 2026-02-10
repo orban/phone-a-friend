@@ -51,11 +51,13 @@ SCRIPT_DIR="$(dirname "$(find ~/.claude/plugins -name 'call-codex.sh' -path '*/p
 
 ```
 Claude Code (depth 0)
-  └─ calls codex exec (depth 1)
-       └─ Codex can call claude -p (depth 2)
-            └─ Claude can call codex exec (depth 3)
+  └─ call-codex.sh (depth 1)
+       └─ Codex runs call-claude.sh (depth 2)
+            └─ Claude runs call-codex.sh (depth 3)
                  └─ MAX DEPTH: stops here
 ```
+
+All hops go through the helper scripts, which enforce depth/timeout/chain guards.
 
 Each hop increments `PHONE_A_FRIEND_DEPTH`. At max depth, agents respond directly without further calls.
 
