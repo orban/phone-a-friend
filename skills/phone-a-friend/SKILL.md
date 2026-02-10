@@ -1,77 +1,70 @@
 ---
 name: phone-a-friend
-description: Use when needing a second opinion from another AI, wanting an alternative perspective on code or architecture, debugging is stuck and a fresh viewpoint would help, or user asks to "phone a friend" or consult Codex
+description: Use when needing a second opinion, independent critique, alternative approaches, or verification gate from another model. Composable primitive for other skills — supports explore, critique, and verify modes
 ---
 
-# Phone a Friend: Codex CLI Integration
+# Phone a Friend: Cross-Model Consultation
 
-Call OpenAI's Codex CLI from Claude Code for a second opinion. Supports bidirectional cc<->codex loops with depth limiting.
+Call Codex CLI for independent analysis. Three modes shape the consultation for different decision points in any workflow.
 
-## When to Use
+## Modes
 
-- Need a second opinion on approach, architecture, or debugging
-- User explicitly asks to consult Codex or "phone a friend"
-- Stuck on a problem and want a fresh perspective
-- Want to cross-validate analysis from a different model
-
-## When NOT to Use
-
-- Simple, straightforward tasks
-- Already confident in approach and user hasn't asked
-- Codex CLI is not installed (`command -v codex`)
+| Mode | Role | Use When | Exit Code |
+|------|------|----------|-----------|
+| `explore` | Generate alternatives | Before committing to an approach | — |
+| `critique` | Find flaws and blind spots | After writing code, before claiming done | — |
+| `verify` | Confirm or reject a claim | Gating completion, validating correctness | 0=PASS, 1=FAIL, 2=UNSURE |
+| *(none)* | General consultation | Open-ended second opinion | — |
 
 ## Core Pattern
 
 ```bash
-# Basic: ask Codex a question
-"${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh" "SELF_CONTAINED_PROMPT" --working-dir "$(pwd)"
+# Explore: widen the solution space before deciding
+call-codex.sh "Here are 2 approaches to X. What else should I consider?" --mode explore
 
-# With specific model
-"${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh" "PROMPT" --model gpt-5 --working-dir "$(pwd)"
+# Critique: independent flaw-finding on your work
+call-codex.sh "Find bugs in this implementation" --mode critique --input-file /tmp/diff.txt
 
-# With custom max loop depth (default 3)
-"${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh" "PROMPT" --max-depth 5 --working-dir "$(pwd)"
+# Verify: gate completion with pass/fail verdict
+call-codex.sh "Is this migration safe for 10M rows?" --mode verify --input-file /tmp/migration.sql
+if [[ $? -ne 0 ]]; then echo "Verification failed"; fi
+
+# General: open-ended consultation
+call-codex.sh "What's your take on this architecture?"
 ```
 
-If `CLAUDE_PLUGIN_ROOT` is not set, use the scripts directly:
-```bash
-# Find the script
-SCRIPT_DIR="$(dirname "$(find ~/.claude/plugins -name 'call-codex.sh' -path '*/phone-a-friend/*' 2>/dev/null | head -1)")"
-"$SCRIPT_DIR/call-codex.sh" "PROMPT" --working-dir "$(pwd)"
-```
+Use `"${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh"` when invoked from plugin context.
+
+## How Other Skills Use This
+
+Skills reference phone-a-friend at natural decision points in their markdown:
+
+**code-review** — after primary review:
+> Run `call-codex.sh --mode critique` with the diff to get independent flaw-finding. Merge findings with your own, deduplicating.
+
+**test-driven-development** — before writing tests:
+> Run `call-codex.sh --mode explore` asking "What edge cases should tests cover for [feature]?" to widen test coverage beyond your blind spots.
+
+**systematic-debugging** — before patching:
+> Run `call-codex.sh --mode critique` with your root-cause hypothesis and the stack trace. If Codex disagrees, investigate further before patching.
+
+**verification-before-completion** — as a gate:
+> Run `call-codex.sh --mode verify` with the final diff and acceptance criteria. If exit code != 0, do not claim completion.
 
 ## Critical Rules
 
-1. **Package conversation context**: Codex has ZERO context from this conversation. YOU must include all relevant context: the task, your recent analysis/response, code snippets, errors, and file contents. When the user invokes with no arguments, they want a second opinion on the most recent exchange — summarize it fully.
-2. **Synthesize, don't relay**: After getting Codex's response, compare with your own analysis and present a combined recommendation.
-3. **Depth awareness**: The `PHONE_A_FRIEND_DEPTH` env var tracks loop depth. Don't call Codex if at max depth.
-4. **Honest synthesis**: If Codex found something you missed, acknowledge it.
-
-## Loop Architecture (cc->codex->cc->codex->cc)
-
-```
-Claude Code (depth 0)
-  └─ call-codex.sh (depth 1)
-       └─ Codex runs call-claude.sh (depth 2)
-            └─ Claude runs call-codex.sh (depth 3)
-                 └─ MAX DEPTH: stops here
-```
-
-All hops go through the helper scripts, which enforce depth/timeout/chain guards.
-
-Each hop increments `PHONE_A_FRIEND_DEPTH`. At max depth, agents respond directly without further calls.
+1. **Package context**: Codex has ZERO conversation context. Include code, errors, diffs. Use `--input-file` for large content.
+2. **Synthesize, don't relay**: Compare Codex's findings with your own. Deduplicate. Present combined view.
+3. **Respect verify verdicts**: If mode is `verify` and verdict is FAIL, do not override it without explaining why.
+4. **Depth awareness**: `PHONE_A_FRIEND_DEPTH` env var tracks loop depth. Don't call at max depth.
 
 ## Quick Reference
 
 | Flag | Purpose |
 |------|---------|
-| `--model MODEL` | Override Codex model (e.g., gpt-5, o3) |
+| `--mode` | `explore`, `critique`, `verify`, or omit for general |
+| `--input-file FILE` | Attach file contents (diffs, code, logs) |
+| `--model MODEL` | Override Codex model |
 | `--max-depth N` | Max loop depth (default 3) |
-| `--working-dir DIR` | Set Codex working directory |
-
-## Common Mistakes
-
-- Sending vague prompts ("help with the bug") instead of including the actual error and code
-- Forgetting that Codex has no conversation context
-- Not synthesizing — just relaying Codex's response without your own analysis
-- Calling Codex for trivial questions that don't benefit from a second opinion
+| `--timeout S` | Seconds before kill (default 120) |
+| `--working-dir DIR` | Codex working directory |

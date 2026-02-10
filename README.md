@@ -24,7 +24,10 @@ claude --plugin-dir /path/to/phone-a-friend
 
 ```
 /phone-a-friend "What's the best way to handle concurrent writes to this database?"
-/phone-a-friend "Review this error and suggest fixes: [paste error]" --model o3
+/phone-a-friend "Review this error and suggest fixes" --mode critique
+/phone-a-friend "Is this migration safe?" --mode verify
+/phone-a-friend "What other approaches should I consider?" --mode explore
+/phone-a-friend --input-file /tmp/diff.txt --mode critique
 ```
 
 ### Automatic (skill-based)
@@ -55,6 +58,8 @@ Claude Code: synthesizes both perspectives for you
 
 | Flag | Default | Purpose |
 |------|---------|---------|
+| `--mode` | *(general)* | `explore`, `critique`, `verify`, or omit |
+| `--input-file` | — | Attach file content (diffs, code, logs) |
 | `--model` | (codex default) | Override Codex model |
 | `--max-depth` | 3 | Maximum cc<->codex loop depth |
 | `--timeout` | 120 | Seconds before killing a hung call |

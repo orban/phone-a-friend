@@ -1,58 +1,61 @@
 ---
-description: "Phone a friend - ask Codex CLI for a second opinion or alternative perspective"
-argument-hint: "[QUESTION] [--model MODEL] [--max-depth N]"
-allowed-tools: ["Bash(${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh:*)", "Bash(cat:*)"]
+description: "Phone a friend - ask Codex CLI for a second opinion, critique, or verification"
+argument-hint: "[QUESTION] [--mode explore|critique|verify] [--input-file FILE] [--model MODEL] [--max-depth N]"
+allowed-tools: ["Bash(${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh:*)", "Bash(cat:*)", "Write"]
 ---
 
 # Phone a Friend: Codex Consultation
 
-You are calling OpenAI's Codex CLI to get a second opinion. Use the helper script to manage the call.
+You are calling OpenAI's Codex CLI. Use the helper script to manage the call.
+
+## Modes
+
+Pick the right mode based on what the user needs:
+- **explore**: User wants alternatives or is choosing between approaches. Codex generates orthogonal options.
+- **critique**: User wants independent flaw-finding on code or a design. Codex rates findings by severity.
+- **verify**: User wants a pass/fail gate. Codex returns VERDICT: PASS/FAIL/UNSURE with exit code 0/1/2.
+- *(omit)*: General open-ended consultation.
+
+If the user doesn't specify a mode, infer it:
+- "What do you think?" / "Any other approaches?" → `explore`
+- "Find bugs" / "What am I missing?" → `critique`
+- "Is this correct?" / "Am I done?" → `verify`
+- Everything else → omit mode (general)
 
 ## Instructions
 
-1. Parse the user's arguments. Optional QUESTION, optional flags: `--model MODEL`, `--max-depth N` (default 3).
+1. Parse arguments. Optional QUESTION, optional flags: `--mode`, `--input-file FILE`, `--model MODEL`, `--max-depth N`.
 
-2. **Build a self-contained prompt for Codex.** Codex has ZERO context from this conversation. You MUST package up the relevant context yourself. Include ALL of the following that are relevant:
+2. **Build a self-contained prompt for Codex.** Codex has ZERO context from this conversation. Package up:
+   - What the user is working on (task/goal)
+   - Your most recent response or analysis
+   - Relevant code, errors, diffs, file contents
 
-   **Always include (automatic context):**
-   - A summary of what the user is working on (the task/goal)
-   - Your most recent response or analysis (the thing the user likely wants a second opinion on)
-   - Any code snippets, file contents, or error messages that were part of the recent exchange
-
-   **If the user provided a QUESTION argument:**
-   - Use it as the primary question, but still include the conversation context above
+   **For large content** (diffs, full files): Write the content to a temp file and use `--input-file`:
+   ```bash
+   # Write context to temp file to avoid shell arg limits
+   # Then pass via --input-file
+   "${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh" "YOUR_QUESTION" --mode critique --input-file /tmp/context.txt --working-dir "$(pwd)"
+   ```
 
    **If NO question was provided (bare `/phone-a-friend`):**
-   - The user wants a second opinion on whatever just happened in the conversation
-   - Summarize the recent exchange and ask Codex: "Here's what Claude Code suggested. What's your take? Do you agree, or would you approach this differently?"
+   - Summarize the recent exchange and ask Codex for their take
+   - Infer the appropriate mode from conversation context
 
-3. Call Codex using the helper script:
-
+3. Call Codex:
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh" "YOUR_PREPARED_PROMPT" --working-dir "$(pwd)"
+"${CLAUDE_PLUGIN_ROOT}/scripts/call-codex.sh" "YOUR_PROMPT" --mode MODE --working-dir "$(pwd)" [--input-file /tmp/context.txt]
 ```
 
-Add `--model MODEL` or `--max-depth N` if the user specified them.
-
-4. Read and present Codex's response to the user.
-
-5. Synthesize: Compare Codex's perspective with your own analysis. Highlight:
+4. Present Codex's response. Synthesize with your own analysis:
    - Where you agree
-   - Where Codex offers a different/better approach
-   - Your recommendation combining both perspectives
+   - Where Codex found something you missed
+   - Your combined recommendation
 
-## Context Packaging Examples
-
-**Bare invocation** (`/phone-a-friend` after discussing a SQL query):
-> "Claude Code and a user are working on optimizing a SQL query. Claude suggested adding a composite index on (user_id, created_at). Here's the query: [paste query]. Here's the current schema: [paste schema]. Claude's reasoning was [reasoning]. Do you agree with this approach, or would you do something different?"
-
-**With question** (`/phone-a-friend "is there a better data structure?"`):
-> "A user is building a task scheduler. They're currently using a priority queue (min-heap) to manage scheduled tasks. The code looks like: [paste relevant code]. The user wants to know: is there a better data structure for this use case? Context: tasks are added frequently, consumed in priority order, and occasionally cancelled by ID."
+5. For `verify` mode: check the exit code. If FAIL (1) or UNSURE (2), flag it clearly.
 
 ## Important
 
-- The prompt MUST be self-contained. Codex cannot see our conversation.
-- Include actual code, errors, file contents — not just descriptions of them.
-- If the recent conversation involved reading files, include the relevant file contents.
-- Do NOT send vague prompts. If you discussed a bug, include the stack trace.
-- If Codex's response reveals something you missed, acknowledge it honestly.
+- Prompt MUST be self-contained — Codex has no conversation context.
+- Use `--input-file` for diffs, large code blocks, or multi-file content.
+- If Codex found something you missed, acknowledge it honestly.
