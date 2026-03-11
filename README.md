@@ -11,8 +11,11 @@ A Claude Code plugin that lets you "phone a friend" by calling OpenAI's Codex CL
 ## Install
 
 ```bash
-# From this directory
-claude plugins install --path .
+# From GitHub
+claude plugins install --url https://github.com/orban/phone-a-friend
+
+# From a local checkout
+claude plugins install --path /path/to/phone-a-friend
 
 # Or use --plugin-dir for session-only
 claude --plugin-dir /path/to/phone-a-friend

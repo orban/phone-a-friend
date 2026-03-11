@@ -1,0 +1,8 @@
+{
+  "name": "phone-a-friend",
+  "version": "1.0.0",
+  "description": "Call Codex CLI from Claude Code for second opinions, critiques, and verification. Includes agents for analyzing conversation history.",
+  "author": {
+    "name": "ryo"
+  }
+}
